@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useInView } from 'framer-motion';
 import { 
   ExternalLink, 
   Volume2, 
@@ -31,6 +31,8 @@ export const Hero: React.FC = () => {
   const [isMuted, setIsMuted] = useState<boolean>(true);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
+  const heroRef = useRef<HTMLElement>(null);
+  const heroInView = useInView(heroRef);
   const dragStartX = useRef<number>(0);
 
   // Cards sequence: ME with Dhruv's photo in center, surrounded by project videos from Google Drive
@@ -103,13 +105,13 @@ export const Hero: React.FC = () => {
 
   // Continuous motion effect: automatically rotates left to right at medium speed
   useEffect(() => {
-    if (isPaused || isDragging) return;
+    if (!heroInView || isPaused || isDragging) return;
     const interval = setInterval(() => {
       // Moves cards continuously from left to right across the 3D orbital arc
       handlePrev();
     }, 3200);
     return () => clearInterval(interval);
-  }, [isPaused, isDragging, total]);
+  }, [heroInView, isPaused, isDragging, total]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -124,7 +126,7 @@ export const Hero: React.FC = () => {
   const activeItem = carouselItems[activeIndex];
 
   return (
-    <section className="relative min-h-screen bg-[#ECEBE8] text-[#0D0D0D] overflow-hidden flex flex-col justify-between pt-24 pb-8 sm:pt-28 sm:pb-12 px-4 sm:px-6 md:px-12 select-none">
+    <section ref={heroRef} className="relative min-h-screen bg-[#ECEBE8] text-[#0D0D0D] overflow-hidden flex flex-col justify-between pt-24 pb-8 sm:pt-28 sm:pb-12 px-4 sm:px-6 md:px-12 select-none">
       {/* Precision Crosshairs in Grid */}
       <div className="absolute inset-0 pointer-events-none z-0">
         {/* Top Crosshairs */}
@@ -440,28 +442,28 @@ export const Hero: React.FC = () => {
                   {/* CARD TYPE 2: VIDEO CARD (Autoplaying Dhruv's Actual Video Deliverables) */}
                   {item.type === 'video' && (
                     <div className="relative w-full h-full bg-[#0D0D0D] text-white flex flex-col justify-between p-3.5 sm:p-4 group/card">
-                      {/* AUTOPLAYING VIDEO LOOP (DHRUV'S DIRECT VIDEOS) */}
-                      <video
-                        ref={(el) => {
-                          if (el) {
-                            el.muted = isMuted;
-                            el.defaultMuted = true;
-                            if (el.paused) {
-                              el.play().catch(() => {});
-                            }
-                          }
-                        }}
-                        src={item.videoUrl}
-                        autoPlay
-                        loop
-                        muted={isMuted}
-                        playsInline
-                        poster={item.image}
-                        preload="auto"
-                        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none brightness-95 group-hover/card:brightness-105 transition-all duration-500"
-                      >
-                        {item.videoUrl && <source src={item.videoUrl} type="video/mp4" />}
-                      </video>
+                      <img
+                        src={item.image}
+                        alt=""
+                        decoding="async"
+                        className="absolute inset-0 w-full h-full object-cover object-center brightness-95 group-hover/card:brightness-105 transition-all duration-500"
+                      />
+                      {isCenter && heroInView && item.videoUrl && (
+                        <video
+                          ref={(video) => {
+                            if (!video) return;
+                            video.muted = isMuted;
+                            if (video.paused) video.play().catch(() => {});
+                          }}
+                          src={item.videoUrl}
+                          autoPlay
+                          loop
+                          muted={isMuted}
+                          playsInline
+                          poster={item.image}
+                          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none brightness-95 group-hover/card:brightness-105 transition-all duration-500"
+                        />
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-black/40 pointer-events-none" />
 
                       {/* Card Top Badges */}
