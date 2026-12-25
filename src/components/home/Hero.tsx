@@ -1,158 +1,546 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { portfolioData as data } from '../../data/portfolioData'
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, useInView } from 'framer-motion';
+import { 
+  ExternalLink, 
+  Volume2, 
+  VolumeX, 
+  MessageSquare, 
+  HardDrive, 
+  ChevronLeft, 
+  ChevronRight,
+  Eye
+} from 'lucide-react';
+import { portfolioData } from '../../data/portfolioData';
+import { getGoogleDriveThumbnail } from '../../utils/videoUtils';
 
-const projects = [0,2,9,3,1,4,7,12].map(i=>data.projects[i])
-const styles = `#track{--bg:#0a0a0b;--ink:#f4f1ea;--mid:#8d8b86;--line:rgba(244,241,234,.14)}
-#track{font-family:'Inter Tight',system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
-#track{height:900vh}
-.stage{font-family:"Inter Tight",sans-serif;position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--bg)}
-.hl{font-family:"Inter Tight",sans-serif;position:absolute;left:0;right:0;font-weight:400;font-size:clamp(40px,6.7vw,130px);line-height:1;letter-spacing:-.055em;white-space:nowrap;text-align:center;will-change:transform}
-#l1{top:calc(50% - .98em)}
-#l2{top:calc(50% + .03em)}
-#l1 span,#l2 span{display:inline-block}
-#l1 span{margin-right:15vw}
-#l2 span{margin-left:15vw}
-#cap{z-index:1;pointer-events:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:15em;text-align:center;font-size:clamp(9px,.74vw,13px);font-weight:500;line-height:1.3;letter-spacing:.03em;text-transform:uppercase;color:var(--ink)}
-#gl{z-index:2;pointer-events:none;position:absolute;inset:0;width:100%;height:100%;display:block}
-.top{position:absolute;left:32px;right:32px;top:26px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
-.top{justify-content:flex-start}.acts{margin-left:auto}
-#pager{display:flex;margin:-26px 0 0 28px;pointer-events:auto}
-#pager button{display:grid;place-items:center;width:44px;height:50px;border:1px solid var(--line);border-top:0;margin-left:-1px;font:400 11px 'IBM Plex Mono',monospace;color:var(--mid)}
-#glow{position:absolute;left:0;right:0;top:0;height:42%;background:linear-gradient(rgba(244,241,234,.1),rgba(244,241,234,0))}
-#cross{position:absolute;left:32px;right:32px;top:37.5%;height:1px;background:var(--line)}
-#cross i{position:absolute;left:50%;top:-.62em;margin-left:-.3em;font:400 13px 'IBM Plex Mono',monospace;color:var(--mid);background:var(--bg);padding:0 .3em;line-height:1.2}
-.logo{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:600;letter-spacing:.09em}
-.logo svg{width:22px;height:18px;fill:var(--ink)}
-.acts{display:flex;align-items:center;gap:7px;pointer-events:auto}
-.acts :is(a,button){display:flex;align-items:center;gap:9px;height:32px;padding:0 15px;border:1px solid rgba(244,241,234,.55);border-radius:99px;color:var(--ink);text-decoration:none;font-size:12px;font-weight:500;letter-spacing:.06em;transition:background .2s,color .2s}
-.acts :is(a,button):hover{background:var(--ink);color:var(--bg)}
-.acts :is(a,button) i{width:6px;height:6px;border-radius:50%;background:currentColor}
-.acts :is(a,button) b{display:block;width:13px;height:7px;border-top:1px solid currentColor;border-bottom:1px solid currentColor}
-#hint{position:absolute;left:50%;top:33px;transform:translateX(-50%);font:400 11.5px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--ink);padding-bottom:6px;border-bottom:1px solid var(--line)}
-.bot{position:absolute;left:32px;right:32px;bottom:26px;display:grid;grid-template-columns:1fr auto 1fr;align-items:end;font-size:12.5px;line-height:1.35;pointer-events:none}
-.bot p{color:var(--ink);max-width:21em}
-.bot .mid{font:400 11.5px 'IBM Plex Mono',monospace;letter-spacing:.06em}
-.bot .mid s{text-decoration:none;color:var(--mid);margin:0 .9em}
-.bot .r{justify-self:end;display:flex;gap:12px;align-items:center;font:400 11.5px 'IBM Plex Mono',monospace;letter-spacing:.06em}
-.bot .r:after{content:"";width:22px;height:1px;background:var(--ink)}
-#rule{position:absolute;left:3.5vw;right:3.5vw;top:50%;height:1px;background:var(--line);transform-origin:left;transform:scaleX(0)}
-@media (max-width:760px){
-  .top{left:18px;right:18px;top:18px}.bot{left:18px;right:18px;bottom:18px;grid-template-columns:1fr auto}.bot .mid{display:none}
-  #hint,#pager{display:none}.bot p{max-width:17em;font-size:11px}
+interface CarouselItem {
+  id: string;
+  type: 'me' | 'video' | 'emblem';
+  label: string;
+  badge?: string;
+  title?: string;
+  subtitle?: string;
+  videoUrl?: string;
+  driveUrl?: string;
+  image?: string;
+  bgColor?: string;
 }
 
-body:has(#track) #root>div{overflow-x:clip}
-body:has(#track:not(.past)) #root>div>header{display:none}
-#track .top,#track .bot,#track #hint{z-index:5}
-#track .logo,.bot a,.bot button{pointer-events:auto}
-#track .logo{letter-spacing:-.04em;font-size:20px}
-#track .logo svg{fill:#ff5537}
-#track .bot a:hover,#hint:hover,#pager button:hover{color:#ff694e}
-#track #cap{width:18em}
-#track .bot p{max-width:18em}
-#track .bot .mid{display:flex;gap:20px}
-#track .bot .mid button{color:#b1afa9}
-#track #slots{position:absolute;inset:0;z-index:3;pointer-events:none}
-#slots a{position:absolute;pointer-events:auto;border-radius:4px;overflow:hidden}
-#slots a span{position:absolute;inset:auto 0 0;padding:30px 12px 10px;background:linear-gradient(transparent,#000b);font:500 12px 'Inter Tight',sans-serif;opacity:0;transition:opacity .2s}
-#slots a:is(:hover,:focus-visible) span{opacity:1}
-#track .navlist{position:absolute;right:0;top:44px;display:grid;width:210px;padding:14px 20px;background:#f4f1ea;color:#111;border-radius:12px;pointer-events:auto}
-#track .navlist a{padding:9px 0;border-bottom:1px solid #1112}
-#track .navlist a:hover{color:#c32c14}
-#track.still-grid{height:100svh;min-height:520px}
-.still-grid .stage{height:100%}
-.still-grid :is(.hl,#cap,#cross,#pager,#pause,#gl,.scrollcue){display:none!important}
-#track.still-grid #slots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;inset:18% 10%;align-content:center}
-.still-grid #slots a{position:relative;aspect-ratio:1.59;max-height:29svh;width:100%;background-size:cover;background-position:center}
-.still-grid #slots a span{opacity:1}
-#track .scrollcue{position:absolute;top:calc(89.28% - 35px);left:32px;font:11px "IBM Plex Mono",monospace;color:#b1afa9;letter-spacing:.08em}
-#track .scrollcue:hover{color:white}
-@media(max-width:760px){
- #track .logo{font-size:16px;gap:5px}
- #track .logo svg{width:17px}
- #track .acts :is(a,button){padding:0 10px;font-size:10px}
- #track .bot .mid{position:absolute;bottom:42px;left:0;right:0;justify-content:space-between;font-size:10px}
- #track .bot p{max-width:14em}
- #track .bot .r{font-size:10px}
- #track #cap{font-size:9px;width:17em}
- #track .hl{font-size:10vw}
- #track .scrollcue{left:18px}
- #track.still-grid #slots{grid-template-columns:repeat(2,1fr);gap:7px;inset:14% 5% 20%}
- #slots a span{font-size:10px;padding:15px 7px 6px}
-}
-@media(max-width:380px){#track .acts a{display:none}}
-@media(max-height:500px){#track .bot p,#track .bot .mid{display:none}#track .bot{display:flex;justify-content:flex-end;bottom:10px}#track .top{top:10px}#track #hint{display:none}}
-`
+export const Hero: React.FC = () => {
+  const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [isMuted, setIsMuted] = useState<boolean>(true);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
+  const heroRef = useRef<HTMLElement>(null);
+  const heroInView = useInView(heroRef);
+  const dragStartX = useRef<number>(0);
 
-export function Hero(){
-  const track=useRef<HTMLDivElement>(null)
-  const [menu,setMenu]=useState(false)
-  const [fallback,setFallback]=useState(true)
-  useEffect(()=>{
-    const el=track.current!
-    const mq=matchMedia('(prefers-reduced-motion: reduce)')
-    let dispose:(()=>void)|undefined
-    let generation=0
-    const update=()=>el.classList.toggle('past',el.getBoundingClientRect().bottom<=0)
-    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setMenu(false)}
-    async function start(){
-      const id=++generation
-      dispose?.()
-      dispose=undefined
-      setFallback(true)
-      if(mq.matches)return
-      try{
-        const engine='https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'
-        const ribbon='/ribbon.js'
-        const [three,mod]=await Promise.all([import(/* @vite-ignore */engine),import(/* @vite-ignore */ribbon)])
-        if(id!==generation)return
-        setFallback(false)
-        requestAnimationFrame(()=>{
-          if(id!==generation)return
-          try { dispose=mod.mount(three,projects) }
-          catch { setFallback(true) }
-        })
-      }catch{if(id===generation)setFallback(true)}
+  // Cards sequence: ME with Dhruv's photo in center, surrounded by project videos from Google Drive
+  const carouselItems: CarouselItem[] = [
+    {
+      id: 'me',
+      type: 'me',
+      label: 'ME',
+      badge: 'DVS X2X4',
+      title: 'Dhruv Dobariya',
+      subtitle: 'Freelance Video Editor',
+      image: portfolioData.profileImage || '/dhruv-photo.jpg',
+      driveUrl: portfolioData.masterDriveFolder
+    },
+    {
+      id: 'project-commercial',
+      type: 'video',
+      label: '01 / COMMERCIAL',
+      badge: '01',
+      title: portfolioData.projects[0]?.title || 'Commercial Brand Film',
+      subtitle: 'High-Impact Color & Sound Mix',
+      videoUrl: portfolioData.projects[0]?.previewVideoUrl || '/commercial-video.mp4',
+      driveUrl: portfolioData.projects[0]?.googleDriveUrl || portfolioData.masterDriveFolder,
+      image: portfolioData.projects[0]?.posterImage || getGoogleDriveThumbnail(portfolioData.projects[0]?.googleDriveUrl)
+    },
+    {
+      id: 'project-shortform',
+      type: 'video',
+      label: '02 / RETENTION',
+      badge: '02',
+      title: portfolioData.projects[1]?.title || 'Short-Form Viral Reel',
+      subtitle: 'Retention-Engineered 9:16 Pacing',
+      videoUrl: portfolioData.projects[1]?.previewVideoUrl || '/shortform-video.mp4',
+      driveUrl: portfolioData.projects[1]?.googleDriveUrl || portfolioData.masterDriveFolder,
+      image: portfolioData.projects[1]?.posterImage || getGoogleDriveThumbnail(portfolioData.projects[1]?.googleDriveUrl)
+    },
+    {
+      id: 'project-cinematic',
+      type: 'video',
+      label: '03 / CINEMATIC',
+      badge: '03',
+      title: portfolioData.projects[2]?.title || 'Cinematic Campaign Edit',
+      subtitle: 'Film Look Emulation',
+      videoUrl: portfolioData.projects[2]?.previewVideoUrl || '/cinematic-video.mp4',
+      driveUrl: portfolioData.projects[2]?.googleDriveUrl || portfolioData.masterDriveFolder,
+      image: portfolioData.projects[2]?.posterImage || '/cinematic-thumb.jpg'
+    },
+    {
+      id: 'project-ugc',
+      type: 'video',
+      label: '04 / UGC ADS',
+      badge: '04',
+      title: portfolioData.projects[3]?.title || 'UGC Direct Response',
+      subtitle: 'High-Converting Performance',
+      videoUrl: portfolioData.projects[3]?.previewVideoUrl || '/ugc-video.mp4',
+      driveUrl: portfolioData.projects[3]?.googleDriveUrl || portfolioData.masterDriveFolder,
+      image: portfolioData.projects[3]?.posterImage || getGoogleDriveThumbnail(portfolioData.projects[3]?.googleDriveUrl)
     }
-    start()
-    update()
-    mq.addEventListener('change',start)
-    window.addEventListener('scroll',update)
-    window.addEventListener('keydown',escape)
-    return ()=>{generation++;dispose?.();mq.removeEventListener('change',start);window.removeEventListener('scroll',update);window.removeEventListener('keydown',escape)}
-  },[])
-  function jump(fraction:number){
-    const el=track.current!
-    window.scrollTo({top:el.getBoundingClientRect().top+scrollY+(el.offsetHeight-el.firstElementChild!.clientHeight)*fraction,behavior:'smooth'})
-  }
-  return <div id="track" ref={track} className={fallback?'still-grid':''}>
-    <section className="stage" id="stage" aria-label="Featured edits" onClick={()=>setMenu(false)}>
-      <style>{styles}</style>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500;600&display=swap"/>
-      <h1 aria-label={data.brandName+' — '+data.profession+' — Craft in motion'}>
-        <div className="hl" id="l1" aria-hidden="true"><span>CRAFT IN</span></div>
-        <div className="hl" id="l2" aria-hidden="true"><span>MOTION</span></div>
-      </h1>
-      <div id="cap">{data.brandName}<br/>{data.profession}</div>
-      <div id="glow"><button className="scrollcue" onClick={()=>jump(.40)}>SCROLL TO EXPLORE ↓</button></div>
-      <div id="cross"><i>+</i></div><div id="rule"/>
-      <canvas id="gl" aria-hidden="true"/>
-      <div id="slots" key={fallback?"still":"motion"} hidden={!fallback}>
-        {projects.slice(0,6).map(item=><Link key={item.slug} to={'/work/'+item.slug} style={fallback?{backgroundImage:'url('+item.posterImage+')',backgroundPosition:'50% 35%'}:{}}><span>{item.title} ↗</span></Link>)}
+  ];
+
+  const total = carouselItems.length;
+
+  const handleNext = () => {
+    setActiveIndex((prev) => (prev + 1) % total);
+  };
+
+  const handlePrev = () => {
+    setActiveIndex((prev) => (prev - 1 + total) % total);
+  };
+
+  // Continuous motion effect: automatically rotates left to right at medium speed
+  useEffect(() => {
+    if (!heroInView || isPaused || isDragging) return;
+    const interval = setInterval(() => {
+      // Moves cards continuously from left to right across the 3D orbital arc
+      handlePrev();
+    }, 3200);
+    return () => clearInterval(interval);
+  }, [heroInView, isPaused, isDragging, total]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') handleNext();
+      if (e.key === 'ArrowLeft') handlePrev();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const activeItem = carouselItems[activeIndex];
+
+  return (
+    <section ref={heroRef} className="relative min-h-screen bg-[#ECEBE8] text-[#0D0D0D] overflow-hidden flex flex-col justify-between pt-24 pb-8 sm:pt-28 sm:pb-12 px-4 sm:px-6 md:px-12 select-none">
+      {/* Precision Crosshairs in Grid */}
+      <div className="absolute inset-0 pointer-events-none z-0">
+        {/* Top Crosshairs */}
+        <span className="absolute top-28 left-6 sm:left-12 font-mono text-sm text-[#0D0D0D]/40 font-light">+</span>
+        <span className="absolute top-28 left-1/4 hidden sm:block font-mono text-sm text-[#0D0D0D]/40 font-light">+</span>
+        <span className="absolute top-28 left-2/4 font-mono text-sm text-[#0D0D0D]/40 font-light">+</span>
+        <span className="absolute top-28 left-3/4 hidden sm:block font-mono text-sm text-[#0D0D0D]/40 font-light">+</span>
+        <span className="absolute top-28 right-6 sm:right-12 font-mono text-sm text-[#0D0D0D]/40 font-light">+</span>
+
+        {/* Mid Crosshairs */}
+        <span className="absolute top-80 left-6 sm:left-12 font-mono text-sm text-[#0D0D0D]/40 font-light">+</span>
+        <span className="absolute top-80 right-6 sm:right-12 font-mono text-sm text-[#0D0D0D]/40 font-light">+</span>
+
+        {/* Bottom Crosshairs */}
+        <span className="absolute bottom-16 left-6 sm:left-12 font-mono text-sm text-[#0D0D0D]/40 font-light">+</span>
+        <span className="absolute bottom-16 right-6 sm:right-12 font-mono text-sm text-[#0D0D0D]/40 font-light">+</span>
       </div>
-      <Link id="hint" to="/contact">START A PROJECT →</Link>
-      <header className="top">
-        <Link className="logo" to="/" onClick={()=>jump(0)}><svg viewBox="0 0 24 18"><path d="M0 0h6l6 9-6 9H0l6-9zm11 0h6l6 9-6 9h-6l6-9z"/></svg>{data.brandName}</Link>
-        <div id="pager"><button aria-label="Show ribbon" onClick={()=>jump(.4)}>←</button><button aria-label="Skip to grid" onClick={()=>jump(.8)}>→</button></div>
-        <nav className="acts"><a href={'https://wa.me/'+data.contact.whatsappNumber}><i/>LET'S TALK</a><button aria-expanded={menu} onClick={e=>{e.stopPropagation();setMenu(!menu)}}>{menu?'CLOSE':'MENU'}<b/></button></nav>
-        {menu&&<nav className="navlist">{[['Work','/work'],['Services','/#services'],['Reviews','/#testimonials'],['About','/about'],['Contact','/contact']].map(([label,url])=><Link key={url} to={url}>{label} ↗</Link>)}</nav>}
-      </header>
-      <footer className="bot">
-        <p>{data.profession}<br/><a href={data.masterDriveFolder} target="_blank" rel="noreferrer">Open Drive portfolio ↗</a></p>
-        <div className="mid"><button id="pause">Ⅱ PAUSE</button><Link to="/work">ALL WORK ({data.projects.length}) ↗</Link></div>
-        <a className="r" href={data.showreel.videoUrl} target="_blank" rel="noreferrer">VIEW SHOWREEL</a>
-      </footer>
+
+      {/* TOP HEADER ROW: "WELCOME TO MY" & EYE INSIGNIA */}
+      <div className="max-w-6xl mx-auto w-full relative z-10 flex items-start justify-between">
+        {/* Left: "WELCOME TO MY" */}
+        <div className="text-left">
+          <span className="font-mono text-xs sm:text-sm font-extrabold tracking-[0.25em] text-[#0D0D0D] uppercase block">
+            WELCOME
+          </span>
+          <span className="font-mono text-xs sm:text-sm font-extrabold tracking-[0.25em] text-[#0D0D0D] uppercase block">
+            TO MY
+          </span>
+        </div>
+
+        {/* Right: Graphic Eye Emblem */}
+        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border border-[#0D0D0D]/30 flex items-center justify-center bg-transparent group hover:border-[#E63E26] transition-colors">
+          <div className="relative flex items-center justify-center">
+            {/* Crosshair accents around the eye */}
+            <span className="absolute -top-1 font-mono text-[9px] text-[#0D0D0D] font-bold">✜</span>
+            <Eye className="w-5 h-5 text-[#0D0D0D] group-hover:text-[#E63E26] transition-colors stroke-[2]" />
+            <span className="absolute -bottom-1 font-mono text-[9px] text-[#0D0D0D] font-bold">✜</span>
+          </div>
+        </div>
+      </div>
+
+      {/* CENTER KINETIC TYPOGRAPHY WITH VERTICAL RED ACCENT BLOCK */}
+      <div className="relative my-auto py-4 sm:py-6 max-w-5xl mx-auto w-full z-10 flex flex-col items-center justify-center">
+        {/* Staggered Outline and Solid "PORTFOLIO" Typography Layers */}
+        <div className="relative z-10 w-full text-center flex flex-col items-center justify-center">
+          {/* Solid Crimson Vermilion Red Vertical Bar strictly behind PORTFOLIO letters */}
+          <div className="absolute top-0 bottom-0 w-24 sm:w-32 md:w-40 bg-[#E63E26] z-0 rounded-sm pointer-events-none shadow-sm" />
+          {/* Top Layer: Outline Echo Kinetic Wave */}
+          <motion.div
+            initial={{ opacity: 0.65, x: -15 }}
+            animate={{ opacity: [0.6, 0.85, 0.6], x: [-24, 18, -24] }}
+            transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+            className="font-display font-black text-4xl sm:text-7xl md:text-8xl lg:text-[10rem] tracking-tight uppercase leading-[0.85] text-stroke-black select-none pointer-events-none -mb-3 sm:-mb-6"
+          >
+            PORTFOLIO
+          </motion.div>
+
+          {/* Middle Layer: Bold Solid Black */}
+          <h1 className="font-display font-black text-5xl sm:text-8xl md:text-9xl lg:text-[11.5rem] tracking-tight uppercase leading-[0.85] text-[#0D0D0D] select-none drop-shadow-sm">
+            PORTFOLIO
+          </h1>
+
+          {/* Bottom Layer: Outline Echo Kinetic Wave */}
+          <motion.div
+            initial={{ opacity: 0.65, x: 15 }}
+            animate={{ opacity: [0.6, 0.85, 0.6], x: [18, -24, 18] }}
+            transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+            className="font-display font-black text-4xl sm:text-7xl md:text-8xl lg:text-[10rem] tracking-tight uppercase leading-[0.85] text-stroke-black select-none pointer-events-none -mt-3 sm:-mt-6"
+          >
+            RTFOLIO
+          </motion.div>
+        </div>
+
+        {/* METADATA ROW BELOW HEADLINE: "CUONG NGUYEN" / "DHRUV DOBARIYA" & "MULTIMEDIA DESIGNER" */}
+        <div className="w-full flex items-center justify-between pt-4 sm:pt-6 relative z-10 px-2 sm:px-6">
+          {/* Left Side: Name + Navigation Arrow */}
+          <div className="flex items-center gap-3 sm:gap-6">
+            <button
+              onClick={handlePrev}
+              className="p-1 sm:p-2 rounded-full border border-[#0D0D0D]/20 hover:border-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-white transition-all text-[#0D0D0D]"
+              aria-label="Previous card"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <div className="text-left">
+              <span className="font-mono text-xs sm:text-sm font-black tracking-widest text-[#0D0D0D] uppercase block">
+                {portfolioData.brandName.toUpperCase()}
+              </span>
+              <span className="text-[9px] sm:text-[10px] font-mono text-[#0D0D0D]/60 tracking-wider uppercase block">
+                DIRECTOR'S CUT
+              </span>
+            </div>
+          </div>
+
+          {/* Right Side: Role + Navigation Arrow */}
+          <div className="flex items-center gap-3 sm:gap-6">
+            <div className="text-right">
+              <span className="font-mono text-xs sm:text-sm font-black tracking-widest text-[#0D0D0D] uppercase block">
+                FREELANCE VIDEO EDITOR
+              </span>
+              <span className="text-[9px] sm:text-[10px] font-mono text-[#0D0D0D]/60 tracking-wider uppercase block">
+                RETENTION & COMMERCIAL
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                onClick={handlePrev}
+                className="p-1 sm:p-2 rounded-full border border-[#0D0D0D]/20 hover:border-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-white transition-all text-[#0D0D0D]"
+                aria-label="Previous card"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                onClick={handleNext}
+                className="p-1 sm:p-2 rounded-full border border-[#0D0D0D]/20 hover:border-[#0D0D0D] hover:bg-[#0D0D0D] hover:text-white transition-all text-[#0D0D0D]"
+                aria-label="Next card"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* BOTTOM SECTION: THE FANNING RADIAL WHEEL CAROUSEL */}
+      <div className="relative w-full max-w-5xl mx-auto z-20 pt-2 pb-4 flex flex-col items-center">
+        {/* Radial Wheel Container */}
+        <div 
+          className="relative w-full h-[320px] sm:h-[400px] md:h-[450px] flex items-center justify-center overflow-visible"
+          style={{ perspective: 1200 }}
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onMouseDown={(e) => {
+            setIsDragging(true);
+            dragStartX.current = e.clientX;
+          }}
+          onMouseMove={(e) => {
+            if (!isDragging) return;
+            const diff = e.clientX - dragStartX.current;
+            if (diff > 50) {
+              handlePrev();
+              setIsDragging(false);
+            } else if (diff < -50) {
+              handleNext();
+              setIsDragging(false);
+            }
+          }}
+          onMouseUp={() => setIsDragging(false)}
+          onTouchStart={(e) => {
+            setIsDragging(true);
+            dragStartX.current = e.touches[0].clientX;
+          }}
+          onTouchMove={(e) => {
+            if (!isDragging) return;
+            const diff = e.touches[0].clientX - dragStartX.current;
+            if (diff > 50) {
+              handlePrev();
+              setIsDragging(false);
+            } else if (diff < -50) {
+              handleNext();
+              setIsDragging(false);
+            }
+          }}
+          onTouchEnd={() => setIsDragging(false)}
+        >
+          {/* THE ROTATING CIRCULAR DIAL WHEEL AT THE BOTTOM */}
+          <div className="absolute -bottom-48 sm:-bottom-64 w-[380px] sm:w-[500px] md:w-[620px] aspect-square pointer-events-none flex items-center justify-center z-0">
+            {/* Smoothly Rotating Wheel Track with Ticks */}
+            <motion.div
+              animate={{ rotate: -activeIndex * (360 / total) }}
+              transition={{ type: 'spring', stiffness: 200, damping: 25, mass: 0.8 }}
+              className="w-full h-full relative flex items-center justify-center"
+            >
+              <svg viewBox="0 0 400 400" className="w-full h-full">
+                {/* Outer dashed track */}
+                <circle cx="200" cy="200" r="185" fill="none" stroke="#0D0D0D" strokeOpacity="0.3" strokeDasharray="4 6" strokeWidth="1.5" />
+                {/* Middle thin ring */}
+                <circle cx="200" cy="200" r="165" fill="none" stroke="#0D0D0D" strokeOpacity="0.15" strokeWidth="1" />
+                {/* Inner ring */}
+                <circle cx="200" cy="200" r="140" fill="none" stroke="#0D0D0D" strokeOpacity="0.08" strokeWidth="1" />
+                {/* 36 Radial tick marks around dial */}
+                {[...Array(36)].map((_, i) => {
+                  const angle = (i * 10 * Math.PI) / 180;
+                  const isMajor = i % 3 === 0;
+                  const rInner = isMajor ? 170 : 177;
+                  const rOuter = 185;
+                  const x1 = 200 + rInner * Math.sin(angle);
+                  const y1 = 200 - rInner * Math.cos(angle);
+                  const x2 = 200 + rOuter * Math.sin(angle);
+                  const y2 = 200 - rOuter * Math.cos(angle);
+                  return (
+                    <line
+                      key={i}
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke="#0D0D0D"
+                      strokeOpacity={isMajor ? 0.45 : 0.2}
+                      strokeWidth={isMajor ? 1.5 : 1}
+                    />
+                  );
+                })}
+              </svg>
+            </motion.div>
+
+            {/* Stationary Dial Arrow pointing up at the active card */}
+            <div className="absolute top-2 sm:top-4 flex flex-col items-center justify-center z-10 pointer-events-none">
+              <span className="text-[#0D0D0D] text-xs font-black">▲</span>
+              <span className="font-mono text-[11px] sm:text-xs font-black tracking-widest text-[#0D0D0D] uppercase mt-0.5">
+                {activeItem.label}
+              </span>
+            </div>
+          </div>
+
+          {/* THE CARDS FANNING OUT ALONG THE 3D RADIAL ARC */}
+          <div
+            className="relative w-full h-full flex items-center justify-center transform-gpu"
+            style={{ transformStyle: 'preserve-3d' }}
+          >
+            {carouselItems.map((item, index) => {
+              // Calculate offset relative to active card (-2, -1, 0, 1, 2)
+              let offset = (index - activeIndex + total) % total;
+              if (offset > total / 2) offset -= total;
+
+              // Only show cards within visible window (-2 to +2)
+              const isVisible = Math.abs(offset) <= 2;
+              if (!isVisible) return null;
+
+              const isCenter = offset === 0;
+
+              // Refined 3D orbital arc geometry with clean horizontal spread
+              const absOffset = Math.abs(offset);
+              const sign = Math.sign(offset);
+              const xTranslate = offset === 0 ? 0 : sign * (absOffset === 1 ? 215 : 395);
+              const yTranslate = absOffset === 0 ? 0 : (absOffset === 1 ? 22 : 54);
+              const rotation = offset * 11;
+              const rotateY = -offset * 14; // Inward 3D tilt
+              const scale = isCenter ? 1.06 : (absOffset === 1 ? 0.86 : 0.74);
+              const zIndex = isCenter ? 30 : 20 - absOffset * 5;
+
+              return (
+                <motion.div
+                  key={item.id}
+                  onClick={() => setActiveIndex(index)}
+                  animate={{
+                    x: xTranslate,
+                    y: isCenter ? [yTranslate, yTranslate - 6, yTranslate] : yTranslate,
+                    rotate: rotation,
+                    rotateY: rotateY,
+                    scale: scale,
+                    opacity: isCenter ? 1 : 0.85 - Math.abs(offset) * 0.08
+                  }}
+                  transition={
+                    isCenter
+                      ? {
+                          x: { type: 'spring', stiffness: 220, damping: 25 },
+                          rotate: { type: 'spring', stiffness: 220, damping: 25 },
+                          rotateY: { type: 'spring', stiffness: 220, damping: 25 },
+                          scale: { type: 'spring', stiffness: 220, damping: 25 },
+                          opacity: { duration: 0.3 },
+                          y: {
+                            duration: 3.5,
+                            repeat: Infinity,
+                            ease: 'easeInOut'
+                          }
+                        }
+                      : {
+                          type: 'spring',
+                          stiffness: 220,
+                          damping: 25
+                        }
+                  }
+                  style={{ zIndex, transformStyle: 'preserve-3d' }}
+                  className={`absolute w-[185px] sm:w-[230px] md:w-[250px] aspect-[9/14] sm:aspect-[9/13] rounded-2xl sm:rounded-3xl cursor-pointer overflow-hidden shadow-2xl transition-shadow ${
+                    isCenter ? 'ring-2 ring-[#0D0D0D]/40 shadow-[0_20px_50px_rgba(0,0,0,0.25)]' : 'hover:brightness-105'
+                  }`}
+                >
+                  {/* CARD TYPE 1: "ME" CARD (Author's Photo & Badge - Natural Color) */}
+                  {item.type === 'me' && (
+                    <div className="relative w-full h-full bg-[#18181B] text-white flex flex-col justify-between p-3.5 sm:p-5">
+                      {/* Photo Background (Natural Full Color, No B&W) */}
+                      <img
+                        src={item.image}
+                        alt="Dhruv Dobariya"
+                        className="absolute inset-0 w-full h-full object-cover object-center"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent pointer-events-none" />
+
+                      {/* Top Stamp Header */}
+                      <div className="relative z-10 flex items-center justify-between">
+                        <span className="font-mono text-[10px] font-bold tracking-widest px-2 py-0.5 rounded bg-black/60 backdrop-blur-md border border-white/20 text-white">
+                          {item.badge}
+                        </span>
+                        <span className="w-2 h-2 rounded-full bg-[#E63E26]" />
+                      </div>
+
+                      {/* Bottom Info */}
+                      <div className="relative z-10 space-y-1">
+                        <span className="text-[10px] font-mono tracking-wider text-[#D4D4D8] uppercase block">
+                          CREATOR / EDITOR
+                        </span>
+                        <h3 className="font-display font-black text-base sm:text-lg text-white uppercase tracking-tight">
+                          {item.title}
+                        </h3>
+                        <p className="text-[10px] sm:text-xs text-neutral-300 font-sans line-clamp-1">
+                          {item.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* CARD TYPE 2: VIDEO CARD (Autoplaying Dhruv's Actual Video Deliverables) */}
+                  {item.type === 'video' && (
+                    <div className="relative w-full h-full bg-[#0D0D0D] text-white flex flex-col justify-between p-3.5 sm:p-4 group/card">
+                      <img
+                        src={item.image}
+                        alt=""
+                        decoding="async"
+                        className="absolute inset-0 w-full h-full object-cover object-center brightness-95 group-hover/card:brightness-105 transition-all duration-500"
+                      />
+                      {isCenter && heroInView && item.videoUrl && (
+                        <video
+                          ref={(video) => {
+                            if (!video) return;
+                            video.muted = isMuted;
+                            if (video.paused) video.play().catch(() => {});
+                          }}
+                          src={item.videoUrl}
+                          autoPlay
+                          loop
+                          muted={isMuted}
+                          playsInline
+                          poster={item.image}
+                          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none brightness-95 group-hover/card:brightness-105 transition-all duration-500"
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-black/40 pointer-events-none" />
+
+                      {/* Card Top Badges */}
+                      <div className="relative z-10 flex items-center justify-between">
+                        <span className="font-mono text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded bg-black/80 backdrop-blur-md border border-white/20 text-white">
+                          {item.badge}
+                        </span>
+                        <span className="w-2 h-2 rounded-full bg-[#E63E26]" />
+                      </div>
+
+                      {/* Card Bottom Info & Drive Link */}
+                      <div className="relative z-10 space-y-1">
+                        <span className="text-[9px] font-mono tracking-wider text-neutral-400 uppercase block">
+                          GOOGLE DRIVE PREVIEW
+                        </span>
+                        <h3 className="font-display font-bold text-xs sm:text-sm text-white uppercase truncate">
+                          {item.title}
+                        </h3>
+                        <div className="pt-1 flex items-center justify-between text-[9px] font-mono text-neutral-300">
+                          <span>STREAMING</span>
+                          {item.driveUrl && (
+                            <a
+                              href={item.driveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-white hover:text-[#E63E26] inline-flex items-center gap-1 font-bold"
+                            >
+                              <span>DRIVE</span>
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* CONTROLS & DIRECT ACTIONS BAR BELOW THE WHEEL */}
+        <div className="w-full max-w-2xl mt-4 sm:mt-6 pt-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono border-t border-[#0D0D0D]/10 px-2 sm:px-4">
+          {/* Audio Mute/Unmute Toggle */}
+          <button
+            onClick={() => setIsMuted(!isMuted)}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#0D0D0D]/20 hover:border-[#0D0D0D] bg-white text-[#0D0D0D] transition-colors font-bold text-[10px] sm:text-xs"
+          >
+            {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-[#E63E26]" />}
+            <span>{isMuted ? 'UNMUTE AUDIO' : 'MUTED'}</span>
+          </button>
+
+          {/* Quick 1-Click WhatsApp Chat */}
+          <a
+            href={`https://wa.me/${portfolioData.contact.whatsappNumber}?text=Hi%20Dhruv%2C%20I%20saw%20your%20portfolio%20and%20want%20to%20collaborate%20on%20a%20video%20project!`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0D0D0D] hover:bg-[#E63E26] text-white transition-all font-bold text-[10px] sm:text-xs shadow-sm hover:scale-105"
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span>CHAT ON WHATSAPP</span>
+          </a>
+
+          {/* Master Google Drive Folder Vault */}
+          <a
+            href={portfolioData.masterDriveFolder || "https://drive.google.com/drive/folders/1-fAPohvDgHQ8tLt3TJAOscRYUVtHhLlL?usp=drive_link"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#0D0D0D]/20 hover:border-[#0D0D0D] bg-white text-[#0D0D0D] hover:text-[#E63E26] transition-colors font-bold text-[10px] sm:text-xs"
+          >
+            <HardDrive className="w-3.5 h-3.5" />
+            <span>4K DRIVE ARCHIVE</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
+      </div>
     </section>
-  </div>
-}
+  );
+};
